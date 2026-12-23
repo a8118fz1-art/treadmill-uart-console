@@ -405,11 +405,11 @@
 
   function autoRunReply() {
     if (!$('autoRunReply').checked) return;
-    if (!S.running && !$('replyWhenStopped').checked) {
-      event('已收到調整指令，但目前為停機狀態 → 未回覆 0x01（可於選項開啟）');
+    // 按鍵板未啟動時只有 START 有效，其他按鍵不會上傳；真的收到就是協定偏差，不回覆（回運行指令會直接啟動機器）
+    if (!S.running) {
+      event('協定偏差：未運轉' + (S.countdown ? '（倒數中）' : '') + '卻收到按鍵板調整指令 → 不回覆', true);
       return;
     }
-    S.running = true;
     sendRun('← 依協定回覆調整指令');
   }
 
