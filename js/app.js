@@ -873,6 +873,7 @@
       });
     }
 
+    if (LINK.useUsb) event('偵測到 Android：「選擇串列埠」改列 USB 轉 TTL（CP210x）');
     buildCmdTable();
     buildErrSelect();
     bind();

@@ -213,8 +213,10 @@
   };
 
   // Android 上 Web Serial 不列 USB 轉 TTL，改走 WebUSB（CP210x）
-  var USE_USB = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) &&
-                Cp210xBackend.isSupported();
+  // Chrome 開「電腦版網站」時 UA 會偽裝成 Linux 桌機，所以「Linux + 觸控」也視為 Android。
+  var USE_USB = typeof navigator !== 'undefined' && Cp210xBackend.isSupported() &&
+                (/Android/i.test(navigator.userAgent) ||
+                 (/Linux/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0));
 
   // ── 模擬器後端（無硬體時開發用） ──────────────────────────
   function SimBackend() {
