@@ -10,9 +10,9 @@
   var HDR2 = 0xBB;
   var FRAME_LEN = 6;
 
-  // 方向：UP = 上控→下控、DOWN = 下控→上控、BI = 雙向
+  // 方向：UP = 上控→按鍵板、DOWN = 按鍵板→上控、BI = 雙向
   var UP = 'UP', DOWN = 'DOWN', BI = 'BI';
-  var DIR_LABEL = { UP: '上控→下控', DOWN: '下控→上控', BI: '雙向' };
+  var DIR_LABEL = { UP: '上控→按鍵板', DOWN: '按鍵板→上控', BI: '雙向' };
 
   var CMD = {
     START:        0x00,

@@ -316,7 +316,7 @@ input[type=range]:disabled { opacity: .4; }
 .field.downlink { margin-bottom: 14px; }
 .field.downlink select { width: 100%; font-size: 12px; }
 
-/* 狀態列（運行 / 安全鎖 / 下控回應） */
+/* 狀態列（運行 / 安全鎖 / 按鍵板回應） */
 .statusrow { display: flex; gap: 8px; margin-bottom: 4px; }
 .statusrow > div {
   flex: 1; background: var(--panel2); border: 1px solid var(--line);

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>履帶跑步機 UART 工程上控台</title>
-<link rel="stylesheet" href="css/style.css?v=20261223b">
+<link rel="stylesheet" href="css/style.css?v=20261223c">
 </head>
 <body>
 
@@ -13,7 +13,7 @@
     <span class="logo">▶</span>
     <div>
       <h1>履帶跑步機 UART 工程上控台</h1>
-      <p class="sub">TFT 主機（上控）↔ Yade MCU 按鍵板（下控）· 6-byte 定長協定 · <span id="appVer">版本 20261223b</span></p>
+      <p class="sub">網頁（模擬上控 TFT）↔ Yade MCU 按鍵板· 6-byte 定長協定 · <span id="appVer">版本 20261223c</span></p>
     </div>
   </div>
 
@@ -31,9 +31,9 @@
       </select>
     </label>
 
-    <label class="switch" title="不接硬體，改用內建下控模擬器">
+    <label class="switch" title="不接硬體，改用內建按鍵板模擬器">
       <input type="checkbox" id="simMode">
-      <span>模擬下控</span>
+      <span>模擬按鍵板</span>
     </label>
 
     <button id="btnPick" class="btn ghost">選擇串列埠</button>
@@ -48,7 +48,7 @@
 
 <div id="unsupported" class="banner hidden">
   此瀏覽器不支援 <b>Web Serial API</b>。請使用桌面版 Chrome / Edge（並以 <code>http://localhost</code> 開啟），
-  或勾選「模擬下控」在無硬體情況下開發。
+  或勾選「模擬按鍵板」在無硬體情況下開發。
 </div>
 
 <main class="grid">
@@ -156,7 +156,7 @@
     <div class="statusrow">
       <div><label>運行</label><span id="gRun" class="tag">停止</span></div>
       <div><label>安全鎖</label><span id="gLock" class="tag">未知</span></div>
-      <div><label>下控回應</label><span id="gAlive" class="tag">—</span></div>
+      <div><label>按鍵板回應</label><span id="gAlive" class="tag">—</span></div>
     </div>
 
     <h3>運動儀表 <button id="btnResetTrip" class="btn mini ghost">歸零</button></h3>
@@ -205,7 +205,7 @@
     </div>
 
     <div id="simPanel" class="simpanel hidden">
-      <h3>下控模擬器（模擬按鍵板動作）</h3>
+      <h3>按鍵板模擬器</h3>
       <div class="chips">
         <button class="btn chip" data-sim="start">START 0x00</button>
         <button class="btn chip" data-sim="stop">STOP 0x02</button>
@@ -273,9 +273,9 @@
   </section>
 </main>
 
-<script src="js/protocol.js?v=20261223b"></script>
-<script src="js/simulator.js?v=20261223b"></script>
-<script src="js/serial.js?v=20261223b"></script>
-<script src="js/app.js?v=20261223b"></script>
+<script src="js/protocol.js?v=20261223c"></script>
+<script src="js/simulator.js?v=20261223c"></script>
+<script src="js/serial.js?v=20261223c"></script>
+<script src="js/app.js?v=20261223c"></script>
 </body>
 </html>

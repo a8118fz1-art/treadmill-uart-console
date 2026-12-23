@@ -1,5 +1,5 @@
 /*
- * simulator.js — 下控（Yade MCU 按鍵板）模擬器
+ * simulator.js — Yade MCU 按鍵板模擬器
  * 無實體硬體時，可用來驗證上控端的協定實作與 UI 流程。
  */
 (function (global) {

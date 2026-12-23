@@ -1,6 +1,6 @@
 /*
  * app.js — 工程上控台 UI 邏輯
- * 本端扮演「上控（Android / TFT 主機）」，透過 UART 與下控（Yade MCU 按鍵板）通訊。
+ * 本端扮演「上控（Android / TFT 主機）」，透過 UART 與 Yade MCU 按鍵板通訊（按鍵板再轉送給下控變頻器）。
  */
 (function () {
   'use strict';
@@ -306,11 +306,11 @@
         break;
 
       case P.CMD.NO_SPEED_FB:
-        addError(f.cmd, '無速度迴授', '下控每 0.5 秒重送，直到安全鎖斷開');
+        addError(f.cmd, '無速度迴授', '按鍵板每 0.5 秒重送，直到安全鎖斷開');
         break;
 
       case P.CMD.WAKE_UP:
-        event('Wake Up：若為安全鎖觸發，下控仍會再送 0x05');
+        event('Wake Up：若為安全鎖觸發，按鍵板仍會再送 0x05');
         break;
 
       default:
@@ -575,7 +575,7 @@
 
   // ── 命令速查表 ────────────────────────────────────────────
   var GROUP_LABEL = {
-    ctrl: '運轉控制', adj: '調整指令（下控主動）', lock: '安全鎖',
+    ctrl: '運轉控制', adj: '調整指令（按鍵板主動）', lock: '安全鎖',
     data: '資料回傳', sys: '系統', eng: '揚升工程模式', err: '異常碼'
   };
 
