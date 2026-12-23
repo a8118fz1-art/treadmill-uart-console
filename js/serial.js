@@ -98,6 +98,124 @@
       });
   };
 
+  // ── CP2102 WebUSB 後端（Android 用） ──────────────────────
+  /*
+   * Android 版 Chrome 的 Web Serial 只列藍牙序列埠，不列 USB 轉 TTL，
+   * 所以在 Android 上改用 WebUSB 直接驅動 Silicon Labs CP210x 晶片。
+   * 控制命令依 Silicon Labs AN571（CP210x Virtual COM Interface）。
+   */
+  var CP210X = {
+    VID: 0x10C4,
+    PIDS: [0xEA60, 0xEA70, 0xEA71],   // CP2102/CP2104/CP2109、CP2105、CP2108
+    IFC_ENABLE: 0x00,
+    SET_LINE_CTL: 0x03,
+    SET_MHS: 0x07,
+    PURGE: 0x12,
+    SET_BAUDRATE: 0x1E
+  };
+
+  function Cp210xBackend() {
+    this.device = null;
+    this.ifc = 0;
+    this.epIn = 1;
+    this.epOut = 1;
+    this.closing = false;
+    this.readLoop = null;
+  }
+
+  Cp210xBackend.isSupported = function () {
+    return typeof navigator !== 'undefined' && 'usb' in navigator;
+  };
+
+  Cp210xBackend.requestPort = function () {
+    return navigator.usb.requestDevice({
+      filters: CP210X.PIDS.map(function (pid) { return { vendorId: CP210X.VID, productId: pid }; })
+    });
+  };
+
+  Cp210xBackend.prototype._ctl = function (request, value, data) {
+    var setup = { requestType: 'vendor', recipient: 'interface', request: request, value: value, index: this.ifc };
+    return this.device.controlTransferOut(setup, data);
+  };
+
+  Cp210xBackend.prototype.open = function (opts, onData, onClose) {
+    var self = this;
+    var dev = opts.port;
+    this.closing = false;
+    return (dev.opened ? Promise.resolve() : dev.open())
+      .then(function () { return dev.configuration ? null : dev.selectConfiguration(1); })
+      .then(function () {
+        // 找第一個有 bulk IN / OUT 端點的介面
+        var found = null;
+        dev.configuration.interfaces.forEach(function (itf) {
+          if (found) return;
+          var alt = itf.alternates[0];
+          var ins = alt.endpoints.filter(function (e) { return e.type === 'bulk' && e.direction === 'in'; });
+          var outs = alt.endpoints.filter(function (e) { return e.type === 'bulk' && e.direction === 'out'; });
+          if (ins.length && outs.length) found = { n: itf.interfaceNumber, i: ins[0].endpointNumber, o: outs[0].endpointNumber };
+        });
+        if (!found) throw new Error('找不到 CP210x 的資料端點');
+        self.ifc = found.n; self.epIn = found.i; self.epOut = found.o;
+        self.device = dev;
+        return dev.claimInterface(self.ifc);
+      })
+      .then(function () { return self._ctl(CP210X.IFC_ENABLE, 0x0001); })
+      .then(function () {
+        var b = new ArrayBuffer(4);
+        new DataView(b).setUint32(0, opts.baudRate, true);
+        return self._ctl(CP210X.SET_BAUDRATE, 0, b);
+      })
+      .then(function () { return self._ctl(CP210X.SET_LINE_CTL, 0x0800); })   // 8 data、無同位、1 stop
+      .then(function () { return self._ctl(CP210X.SET_MHS, 0x0303); })        // DTR、RTS 拉起
+      .then(function () { return self._ctl(CP210X.PURGE, 0x000F); })
+      .then(function () {
+        self.readLoop = self._read(onData, onClose);
+        return { usbVendorId: dev.vendorId, usbProductId: dev.productId, product: dev.productName };
+      })
+      .catch(function (err) {
+        try { dev.close(); } catch (e) {}
+        self.device = null;
+        throw err;
+      });
+  };
+
+  Cp210xBackend.prototype._read = function (onData, onClose) {
+    var self = this;
+    return (async function () {
+      try {
+        while (self.device && !self.closing) {
+          var res = await self.device.transferIn(self.epIn, 64);
+          if (res.status === 'stall') { await self.device.clearHalt('in', self.epIn); continue; }
+          if (res.data && res.data.byteLength) {
+            onData(new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength));
+          }
+        }
+      } catch (err) {
+        if (!self.closing) onClose('USB 讀取中斷：' + (err && err.message ? err.message : err));
+      }
+    })();
+  };
+
+  Cp210xBackend.prototype.write = function (bytes) {
+    if (!this.device) return Promise.reject(new Error('尚未連線'));
+    return this.device.transferOut(this.epOut, bytes);
+  };
+
+  Cp210xBackend.prototype.close = function () {
+    var self = this;
+    var dev = this.device;
+    this.closing = true;
+    if (!dev) return Promise.resolve();
+    return self._ctl(CP210X.IFC_ENABLE, 0x0000).catch(function () {})
+      .then(function () { return dev.releaseInterface(self.ifc).catch(function () {}); })
+      .then(function () { return dev.close().catch(function () {}); })
+      .then(function () { self.device = null; });
+  };
+
+  // Android 上 Web Serial 不列 USB 轉 TTL，改走 WebUSB（CP210x）
+  var USE_USB = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) &&
+                Cp210xBackend.isSupported();
+
   // ── 模擬器後端（無硬體時開發用） ──────────────────────────
   function SimBackend() {
     this.device = null;
@@ -124,13 +242,14 @@
   // ── LINK：對外統一介面 ────────────────────────────────────
   var LINK = {
     backend: null,
-    kind: null,          // 'serial' | 'sim'
+    kind: null,          // 'serial' | 'usb' | 'sim'
+    useUsb: USE_USB,
     connected: false,
     baudRate: 9600,
     stats: { tx: 0, rx: 0, txBytes: 0, rxBytes: 0, badSum: 0, noise: 0, lastRxAt: 0 },
     handlers: { onData: function () {}, onStatus: function () {} },
 
-    isSerialSupported: SerialBackend.isSupported,
+    isSerialSupported: function () { return USE_USB || SerialBackend.isSupported(); },
 
     on: function (name, fn) { this.handlers[name] = fn; return this; },
 
@@ -138,6 +257,7 @@
 
     /** 讓使用者挑選串列埠（需由使用者手勢觸發） */
     pickPort: function () {
+      if (USE_USB) return Cp210xBackend.requestPort();
       if (!SerialBackend.isSupported()) {
         return Promise.reject(new Error('此瀏覽器不支援 Web Serial API，請改用 Chrome / Edge 桌面版'));
       }
@@ -148,9 +268,10 @@
       var self = this;
       if (this.connected) return Promise.resolve();
       opts = opts || {};
-      this.kind = opts.simulate ? 'sim' : 'serial';
+      this.kind = opts.simulate ? 'sim' : (USE_USB ? 'usb' : 'serial');
       this.baudRate = opts.baudRate || 9600;
-      this.backend = this.kind === 'sim' ? new SimBackend() : new SerialBackend();
+      this.backend = this.kind === 'sim' ? new SimBackend()
+                   : this.kind === 'usb' ? new Cp210xBackend() : new SerialBackend();
       this.stats = { tx: 0, rx: 0, txBytes: 0, rxBytes: 0, badSum: 0, noise: 0, lastRxAt: 0 };
 
       return this.backend.open(
@@ -163,7 +284,8 @@
         function (reason) { self._onBackendClosed(reason); }
       ).then(function (info) {
         self.connected = true;
-        self._status('connected', self.kind === 'sim' ? '模擬器已連線' : '已連線 @ ' + self.baudRate + " bps");
+        self._status('connected', self.kind === 'sim' ? '模擬器已連線'
+          : '已連線' + (self.kind === 'usb' ? '（USB CP210x）' : '') + ' @ ' + self.baudRate + ' bps');
         return info;
       }).catch(function (err) {
         self.backend = null;

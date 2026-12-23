@@ -650,7 +650,7 @@
     $('btnPick').addEventListener('click', function () {
       LINK.pickPort().then(function (port) {
         S.port = port;
-        event('已選擇串列埠');
+        event(LINK.useUsb ? '已選擇 USB 裝置（CP210x）' : '已選擇串列埠');
       }).catch(function (err) {
         if (err && err.name !== 'NotFoundError') event('選埠失敗：' + err.message);
       });
@@ -854,6 +854,15 @@
     });
 
     if (!LINK.isSerialSupported()) $('unsupported').classList.remove('hidden');
+
+    if (navigator.usb && navigator.usb.addEventListener) {
+      navigator.usb.addEventListener('disconnect', function () {
+        if (LINK.kind === 'usb' && LINK.connected) {
+          event('USB 轉 TTL 已拔除');
+          doDisconnect();
+        }
+      });
+    }
 
     if (navigator.serial && navigator.serial.addEventListener) {
       navigator.serial.addEventListener('disconnect', function () {
